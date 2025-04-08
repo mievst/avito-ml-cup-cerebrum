@@ -1,0 +1,25 @@
+version: '3'
+
+services:
+  avito-ml:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    volumes:
+      - ..:/app
+      - ~/.ssh:/root/.ssh:ro
+      - ~/.gitconfig:/root/.gitconfig:ro
+      - /var/run/docker.sock:/var/run/docker.sock
+    command: sleep infinity
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    environment:
+      - PYTHONPATH=/app
+    ports:
+      - "8888:8888"  # Для Jupyter
+      - "6006:6006"  # Для TensorBoard

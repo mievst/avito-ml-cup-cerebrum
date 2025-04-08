@@ -1,0 +1,63 @@
+[tool.poetry]
+name = "avito-ml"
+version = "0.1.0"
+description = "Avito ML"
+authors = ["Evstifeev Mikhail <mievstifieiev1999@gmail.com>"]
+readme = "README.md"
+packages = [{include = "src"}]
+
+[tool.poetry.dependencies]
+python = "^3.11"
+torch = "^2.2.0"
+numpy = "^1.24.0"
+pandas = "^2.0.0"
+matplotlib = "^3.7.0"
+scikit-learn = "^1.2.0"
+jupyterlab = "^4.0.0"
+hydra-core = "^1.3.2"
+pyarrow = "^19.0.1"
+requests = "^2.32.3"
+pillow = "^11.1.0"
+tqdm = "^4.67.1"
+types-requests = "^2.32.0.20250328"
+types-tqdm = "^4.67.0.20250404"
+transformers = "^4.51.0"
+datasets = "^3.5.0"
+evaluate = "^0.4.3"
+accelerate = "^1.6.0"
+timm = "^1.0.15"
+sentencepiece = "^0.2.0"
+protobuf = "^6.30.2"
+ipywidgets = "^8.1.5"
+jupyter = "^1.1.1"
+jupyter-console = "^6.6.3"
+notebook = "^7.3.3"
+
+[tool.poetry.group.dev.dependencies]
+pytest = "^7.3.1"
+black = "^23.3.0"
+isort = "^5.12.0"
+flake8 = "^6.0.0"
+mypy = "^1.3.0"
+
+[build-system]
+requires = ["poetry-core"]
+build-backend = "poetry.core.masonry.api"
+
+[tool.black]
+line-length = 88
+
+[tool.isort]
+profile = "black"
+line_length = 88
+
+[tool.mypy]
+python_version = "3.11"
+warn_return_any = true
+warn_unused_configs = true
+disallow_untyped_defs = true
+disallow_incomplete_defs = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+python_files = "test_*.py"

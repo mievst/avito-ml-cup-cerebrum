@@ -1,0 +1,22 @@
+defaults:
+  - _self_
+
+paths:
+  work_dir: data/images/train
+  links_file: data/images/train_image_links.txt
+  report_file: damaged_files_report.log
+  valid_images_dir: data/images/train/valid_images
+
+logging:
+  level: INFO
+  format: '%(asctime)s - %(levelname)s - %(message)s'
+  file: image_processing.log
+
+download:
+  chunk_size: 8192
+  timeout: 10
+
+supported_formats:
+  - .jpg
+  - .jpeg
+  - .png

@@ -1,0 +1,56 @@
+{
+  "name": "Avito ML",
+
+  // Используем docker-compose вместо одиночного Dockerfile
+  "dockerComposeFile": "docker-compose.yml",
+  "service": "avito-ml",
+  "workspaceFolder": "/app",
+
+  // Настройка VS Code
+  "customizations": {
+    "vscode": {
+      "settings": {
+        "python.defaultInterpreterPath": "/usr/local/bin/python",
+        "python.linting.enabled": true,
+        "python.linting.flake8Enabled": true,
+        "python.linting.mypyEnabled": true,
+        "python.formatting.provider": "black",
+        "python.formatting.blackPath": "/usr/local/bin/black",
+        "editor.formatOnSave": true,
+        "editor.codeActionsOnSave": {
+          "source.organizeImports": true
+        },
+        "python.testing.pytestEnabled": true,
+        "python.testing.unittestEnabled": false,
+        "python.testing.nosetestsEnabled": false,
+        "python.testing.pytestArgs": [
+          "tests"
+        ]
+      },
+      "extensions": [
+        "ms-python.python",
+        "ms-python.vscode-pylance",
+        "ms-toolsai.jupyter",
+        "njpwerner.autodocstring",
+        "streetsidesoftware.code-spell-checker",
+        "eamodio.gitlens"
+      ]
+    }
+  },
+
+  // Запускаемые команды
+  "postCreateCommand": "poetry config virtualenvs.create false && poetry lock && poetry install --no-interaction",
+
+  // Настройка окружения
+  "remoteEnv": {
+    "PYTHONPATH": "${containerWorkspaceFolder}"
+  },
+
+  // Экспозиция портов
+  "forwardPorts": [8888],
+
+  // Использовать docker-from-docker
+  "mounts": [
+    "source=/var/run/docker.sock,target=/var/run/docker.sock,type=bind"
+  ]
+}
