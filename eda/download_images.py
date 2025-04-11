@@ -6,6 +6,7 @@ import logging
 import shutil
 import sys
 import zipfile
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
@@ -208,7 +209,7 @@ def process_archive(url: str, work_dir: Path, valid_dir: Path, report: DamagedFi
         for img_format in cfg.supported_formats:
             all_images.extend(list(extract_dir.glob(f'**/*{img_format}')))
 
-        for img_path in tqdm(all_images, desc="Проверка изображений"):
+        def process_image(img_path: Path) -> None:
             success, error = verify_image(img_path)
             if not success:
                 report.add_damaged_image(url, str(img_path), error)
@@ -218,6 +219,10 @@ def process_archive(url: str, work_dir: Path, valid_dir: Path, report: DamagedFi
                 if not was_copied:
                     logging.info(
                         "Пропущено дублирующееся изображение: %s", img_path)
+
+        with ThreadPoolExecutor(max_workers=5) as executor:
+            list(tqdm(executor.map(process_image, all_images),
+                 total=len(all_images), desc="Обработка изображений"))
 
         # Удаляем временные файлы после успешной обработки
         archive_path.unlink()

@@ -3,7 +3,7 @@ defaults:
 
 paths:
   work_dir: data/images/train
-  links_file: data/images/train_image_links.txt
+  links_file: data/images/in_process_links.txt
   report_file: damaged_files_report.log
   valid_images_dir: data/images/train/valid_images
 

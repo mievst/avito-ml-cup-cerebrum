@@ -3,6 +3,7 @@ import re
 import numpy as np
 import torch
 from PIL import Image
+from sentence_transformers import SentenceTransformer
 from transformers import (
     AutoModel,
     AutoProcessor,
@@ -41,8 +42,8 @@ class ViTEmbedder:
         return embeddings[0]
 
 
-class RuBERTEmbedder:
-    def __init__(self, model_name: str = "deepvk/RuModernBERT-base") -> None:
+class BERTEmbedder:
+    def __init__(self, model_name: str = "ai-forever/sbert_large_nlu_ru") -> None:
         self.device = torch.device(
             "cuda" if torch.cuda.is_available() else "cpu")
         print(f"Using device: {self.device}")
@@ -127,3 +128,65 @@ class SIGLIP2Embedder:
             embeddings = text_features.cpu().numpy()
 
         return embeddings[0]
+
+
+class MultilingualT5Embedder:
+    def __init__(self, model_name: str = "google/mt5-base") -> None:
+        """
+        Инициализирует эмбеддер на основе многоязычной модели T5
+        Args:
+            model_name: название модели, например 'google/mt5-base'
+        """
+        self.device = torch.device(
+            "cuda" if torch.cuda.is_available() else "cpu")
+        print(f"Using device: {self.device}")
+
+        self.tokenizer = AutoTokenizer.from_pretrained(model_name)
+        self.model = AutoModel.from_pretrained(model_name).to(self.device)
+        self.model.eval()
+
+    def get_text_embedding(self, text: str) -> np.ndarray:
+        """
+        Получает эмбеддинги текста используя многоязычную модель T5
+        Args:
+            text: входной текст
+        Returns:
+            numpy array с эмбеддингами
+        """
+        # Для T5 используем усреднение последнего скрытого состояния всех токенов
+        inputs = self.tokenizer(
+            text,
+            return_tensors="pt",
+            padding=True,
+            truncation=True,
+            max_length=512
+        )
+        inputs = {k: v.to(self.device) for k, v in inputs.items()}
+
+        with torch.no_grad():
+            outputs = self.model(**inputs)
+            # Используем среднее значение по всем токенам последнего слоя
+            embeddings = outputs.last_hidden_state.mean(dim=1).cpu().numpy()
+
+        return embeddings[0]
+
+
+class JinaEmbedder:
+    def __init__(self, model_name: str = "jinaai/jina-embeddings-v3") -> None:
+        self.device = torch.device(
+            "cuda" if torch.cuda.is_available() else "cpu")
+        print(f"Using device: {self.device}")
+        self.model = SentenceTransformer(
+            model_name, trust_remote_code=True, model_kwargs={'default_task': 'classification'})
+        self.model.to(self.device)
+        self.model.eval()
+
+    def get_text_embedding(self, text: str) -> np.ndarray:
+        """
+        Получает эмбеддинги текста используя Jina
+        Args:
+            text: входной текст
+        Returns:
+            numpy array с эмбеддингами
+        """
+        return self.model.encode(text).cpu().numpy()
