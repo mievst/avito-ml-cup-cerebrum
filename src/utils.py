@@ -1,10 +1,14 @@
 import glob
 import logging
 import os
+import json
+from tqdm import tqdm
 
 import numpy as np
 import pandas as pd
 import pyarrow.dataset as ds
+import matplotlib.pyplot as plt
+import networkx as nx
 
 logger = logging.getLogger(__name__)
 logging.basicConfig(level=logging.INFO)
@@ -167,3 +171,135 @@ def load_random_samples_stream(dataset_type: str, n_samples: int, directory: str
 
     df = pd.DataFrame(final_samples)
     return df
+
+def split_dataset(df: pd.DataFrame, train_frac: float, gamma: float, verbose: bool=False):
+    """
+    Divide dataset on train and val subsets.
+    
+    Rows of the dataframe can't be divided if:
+    - they have the same base_item_id
+    - they have the same cand_item_id
+    - base_item_id of the first row is equal to cand_item_id of the second row 
+    - they have the same group_id
+
+    action_date of rows from train subset shall be less than action_date of rows from val subset.
+
+    Fraction of positive is_double in both subset should be the same as in the original set.
+
+    Args:
+        df: table to split
+        train_frac: desired fraction of rows in train subset
+        gamma: parameter from 0 to 1 for division optimization. Larger the parameter more stratified subsets will be
+        verbose: is progress shown. Defaults to False 
+    Returns:
+        (train_ids, val_ids) - tuple of indexes of train rows and validation rows
+    """
+    
+    # 1) making graph with rows as vertices
+    if verbose:
+        print('adding nodes to the graph:')
+    
+    graph = nx.Graph()
+    for idx in tqdm(df.index):
+        graph.add_node(idx)
+
+    # 2) adding edges according to [base/cand]_item_id
+    if verbose:
+        print('adding edges on rows with the same base_item_id:')
+    
+    group_indexes = df.groupby('base_item_id').indices
+    for indexes in (tqdm(group_indexes.values()) if verbose else group_indexes.values):
+        for i in range(1, len(indexes)):
+            graph.add_edge(indexes[i-1], indexes[i])
+
+    if verbose:
+        print('adding edges on rows with the same cand_item_id:')
+
+    group_indexes = df.groupby('cand_item_id').indices
+    for indexes in (tqdm(group_indexes.values()) if verbose else group_indexes.values()):
+        for i in range(1, len(indexes)):
+            graph.add_edge(indexes[i-1], indexes[i])
+
+    if verbose:
+        print('adding edges on rows if cand_item_id of the first row is equal to base_item_id of the second row:')
+
+    cand_to_indexes = df.groupby('cand_item_id').indices
+    for first_index, row in (tqdm(df.iterrows()) if verbose else group_indexes.values()):
+        second_indexes = cand_to_indexes.get(row['base_item_id'], [])
+        for second_index in second_indexes:
+            graph.add_edge(first_index, second_index)
+
+    # 3) adding edges on rows with the same group_id
+    if verbose:
+        print('adding edges on rows with the same group_id:')
+    
+    group_indexes = df.groupby('group_id').indices
+    for indexes in (tqdm(group_indexes.values()) if verbose else group_indexes.values()):
+        for i in range(1, len(indexes)):
+            graph.add_edge(indexes[i-1], indexes[i])
+
+    # 4) getting all connected components (rows which can't be divided) and finding their attributes
+    if verbose:
+        print('getting all ccs and finding their attributes:')
+    
+    ccs = []
+    for indexes in (tqdm(nx.connected_components(graph)) if verbose else nx.connected_components(graph)):
+        indexes = list(indexes)
+        rows = df.loc[indexes]
+        ccs.append({
+            'indexes' : indexes,
+            'min_action_date' : rows['action_date'].min(),
+            'max_action_date' : rows['action_date'].max(),
+            'pos_count' : rows['is_double'].sum()
+        })
+
+    # 5) finding optimal dataset division (action_date condition isn't fully meet)
+    if verbose:
+        print('finding optimal dataset division:')
+
+    ccs.sort(key=lambda x : x['min_action_date'])
+
+    num_pos = df['is_double'].sum()
+    pos_frac = num_pos / len(df)
+
+    train_num_pos = 0
+    train_size = 0
+    best_score = gamma/2 + (1 - gamma) * train_frac**2
+    best_division = 0
+    for division, component in (tqdm(enumerate(ccs, start=1)) if verbose else enumerate(ccs, start=1)):
+        train_num_pos += component['pos_count']
+        train_size += len(component['indexes'])
+
+        train_pos_frac = train_num_pos / train_size
+        val_pos_frac = (num_pos - train_num_pos) / max(len(df) - train_size, 1)
+        current_train_frac = train_size / len(df)
+        
+        # score of current division
+        score = gamma / 2 * (pos_frac - train_pos_frac)**2 + \
+                gamma / 2 * (pos_frac - val_pos_frac)**2 + \
+                (1 - gamma) * (train_frac - current_train_frac)**2
+        
+        if score < best_score:
+            best_score = score 
+            best_division = division
+
+    # 6) performing division
+    train_ccs = ccs[:best_division]
+    val_ccs = ccs[best_division:] if best_division < len(ccs) else []
+
+    train_indexes = [index for component in train_ccs for index in component['indexes']]
+    val_indexes = [index for component in val_ccs for index in component['indexes']]
+
+    return train_indexes, val_indexes
+
+def save_indexes(train_indexes: list[int], val_indexes: list[int], file_path: str):
+    with open(file_path, 'w') as f:
+        json.dump({'train_indexes' : list(map(int, train_indexes)), 'val_indexes' : list(map(int, val_indexes))}, f)
+
+def load_indexes(file_path: str):
+    with open(file_path, 'r') as f:
+        data = json.load(f)
+        train_indexes = data['train_indexes']
+        val_indexes = data['val_indexes']
+
+        return train_indexes, val_indexes
