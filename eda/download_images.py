@@ -83,26 +83,27 @@ class DamagedFilesReport:
             f.write(entry + "-" * 50 + "\n\n")
 
 
-def download_file(url: str, dest_path: Path, chunk_size: int, timeout: int) -> Tuple[bool, str]:
-    """Скачивание файла с индикатором прогресса"""
-    try:
-        response = requests.get(url, stream=True, timeout=timeout)
-        response.raise_for_status()
-        total_size = int(response.headers.get('content-length', 0))
+def download_file(url: str, dest_path: Path, chunk_size: int, timeout: int, max_retries: int = 5) -> Tuple[bool, str]:
+    """Скачивание файла с индикатором прогресса и возможностью повторных попыток"""
+    for _ in range(max_retries):
+        try:
+            response = requests.get(url, stream=True, timeout=timeout)
+            response.raise_for_status()
+            total_size = int(response.headers.get('content-length', 0))
 
-        with open(dest_path, 'wb') as f, tqdm(
-            desc=dest_path.name,
-            total=total_size,
-            unit='iB',
-            unit_scale=True
-        ) as pbar:
-            for data in response.iter_content(chunk_size=chunk_size):
-                size = f.write(data)
-                pbar.update(size)
-        return True, ""
-    except Exception as e:
-        logging.error("Ошибка при скачивании %s: %s", url, str(e))
-        return False, str(e)
+            with open(dest_path, 'wb') as f, tqdm(
+                desc=dest_path.name,
+                total=total_size,
+                unit='iB',
+                unit_scale=True
+            ) as pbar:
+                for data in response.iter_content(chunk_size=chunk_size):
+                    size = f.write(data)
+                    pbar.update(size)
+            return True, ""
+        except Exception as e:
+            logging.error("Ошибка при скачивании %s: %s", url, str(e))
+    return False, str(e)
 
 
 def verify_zip(zip_path: Path) -> Tuple[bool, str]:
@@ -202,7 +203,11 @@ def process_archive(url: str, work_dir: Path, valid_dir: Path, report: DamagedFi
     # Распаковка и проверка изображений
     try:
         with zipfile.ZipFile(archive_path) as zf:
-            zf.extractall(extract_dir)
+            total_files = len(zf.namelist())
+            for i, file in enumerate(zf.namelist()):
+                zf.extract(file, extract_dir)
+                print(f"Распаковка: {i+1}/{total_files} файлов", end="\r")
+        print("\nРаспаковка завершена")
 
         # Проверяем все изображения
         all_images = []

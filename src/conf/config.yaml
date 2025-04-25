@@ -1,0 +1,13 @@
+defaults:
+  - _self_
+
+images_dir: ./data/images/train/valid_images
+output_dir: ./data/images/train/embeddings
+embedders:
+  - vit
+  - siglip
+  - dino
+  - efficientnet
+  - mobilenet
+batch_size: 32
+num_workers: 4

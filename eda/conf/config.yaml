@@ -2,10 +2,10 @@ defaults:
   - _self_
 
 paths:
-  work_dir: data/images/train
-  links_file: data/images/in_process_links.txt
+  work_dir: data/images/test
+  links_file: data/images/test_image_links.txt
   report_file: damaged_files_report.log
-  valid_images_dir: data/images/train/valid_images
+  valid_images_dir: data/images/test/valid_images
 
 logging:
   level: INFO

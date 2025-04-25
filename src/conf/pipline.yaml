@@ -1,0 +1,10 @@
+image_feature_extractors:
+  #- ViTEmbedder
+  - SIGLIP2Embedder
+  #- MobileNetV3Embedder
+  #- EfficientNetEmbedder
+  #- DinoEmbedder
+
+n_samples: 2000
+data_dir: ./data/tables
+img_dir: ./data/images/train/valid_images
