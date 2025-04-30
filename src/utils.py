@@ -303,3 +303,32 @@ def load_indexes(file_path: str):
         val_indexes = data['val_indexes']
 
         return train_indexes, val_indexes
+
+def clean_dataset(df: pd.DataFrame):
+    # fixing dtypes
+    df['base_item_id'] = df['base_item_id'].astype('string')
+    df['cand_item_id'] = df['cand_item_id'].astype('string')
+    df['action_date'] = pd.to_datetime(df['action_date'], format='%Y-%m-%d')
+    df['base_title'] = df['base_title'].astype('string')
+    df['cand_title'] = df['cand_title'].astype('string')
+    df['base_description'] = df['base_description'].astype('string')
+    df['cand_description'] = df['cand_description'].astype('string')
+    df['base_category_name'] = df['base_category_name'].astype('category')
+    df['cand_category_name'] = df['cand_category_name'].astype('category')
+    df['base_subcategory_name'] = df['base_subcategory_name'].astype('category')
+    df['cand_subcategory_name'] = df['cand_subcategory_name'].astype('category')
+    df['base_param1'] = df['base_param1'].astype('category')
+    df['cand_param1'] = df['cand_param1'].astype('category')
+    df['base_param2'] = df['base_param2'].astype('category')
+    df['cand_param2'] = df['cand_param2'].astype('category')
+    df['base_count_images'] = df['base_count_images'].astype('Int64')
+    df['cand_count_images'] = df['cand_count_images'].astype('Int64')
+    df['base_title_image'] = df['base_title_image'].astype('string')
+    df['cand_title_image'] = df['cand_title_image'].astype('string')
+    df['is_double'] = df['is_double'].astype('bool')
+
+    # turning invalid values to nan
+    df['base_price'] = df['base_price'].replace(-1, np.nan)
+    df['cand_price'] = df['cand_price'].replace(-1, np.nan)
+
+    return df
