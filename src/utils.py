@@ -304,11 +304,12 @@ def load_indexes(file_path: str):
 
         return train_indexes, val_indexes
 
-def clean_dataset(df: pd.DataFrame):
+def clean_dataset(df: pd.DataFrame, is_test=False):
     # fixing dtypes
     df['base_item_id'] = df['base_item_id'].astype('string')
     df['cand_item_id'] = df['cand_item_id'].astype('string')
-    df['action_date'] = pd.to_datetime(df['action_date'], format='%Y-%m-%d')
+    if not is_test:
+        df['action_date'] = pd.to_datetime(df['action_date'], format='%Y-%m-%d')
     df['base_title'] = df['base_title'].astype('string')
     df['cand_title'] = df['cand_title'].astype('string')
     df['base_description'] = df['base_description'].astype('string')
@@ -325,7 +326,8 @@ def clean_dataset(df: pd.DataFrame):
     df['cand_count_images'] = df['cand_count_images'].astype('Int64')
     df['base_title_image'] = df['base_title_image'].astype('string')
     df['cand_title_image'] = df['cand_title_image'].astype('string')
-    df['is_double'] = df['is_double'].astype('bool')
+    if not is_test:
+        df['is_double'] = df['is_double'].astype('bool')
 
     # turning invalid values to nan
     df['base_price'] = df['base_price'].replace(-1, np.nan)
