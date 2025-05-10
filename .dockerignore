@@ -55,3 +55,7 @@ logs/
 
 # Data
 data/
+
+# Git
+.git
+.gitignore

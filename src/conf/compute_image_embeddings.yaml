@@ -1,0 +1,12 @@
+defaults:
+  - _self_
+
+images_dir: ./data/images/test/valid_images
+output_dir: ./data/images/test/embeddings
+embedders:
+  - vit
+  - siglip
+  - dino
+  - mobilenet
+batch_size: 32
+num_workers: 4

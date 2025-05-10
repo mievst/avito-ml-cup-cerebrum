@@ -9,6 +9,7 @@ import pandas as pd
 import pyarrow.dataset as ds
 import matplotlib.pyplot as plt
 import networkx as nx
+import gc
 
 logger = logging.getLogger(__name__)
 logging.basicConfig(level=logging.INFO)
@@ -128,6 +129,7 @@ def load_random_samples_stream(dataset_type: str, n_samples: int, directory: str
                     else:
                         # Если значение is_double не 0 или 1 – пропускаем
                         continue
+                gc.collect()
 
         logger.info(
             f"Найдено подходящих записей: is_double==1: {count_dup}, is_double==0: {count_nondup}.")
@@ -159,6 +161,7 @@ def load_random_samples_stream(dataset_type: str, n_samples: int, directory: str
                         r = np.random.randint(0, count)
                         if r < n_samples:
                             reservoir[r] = row.to_dict()
+                gc.collect()
 
         if len(reservoir) < n_samples:
             logger.error(
@@ -175,11 +178,11 @@ def load_random_samples_stream(dataset_type: str, n_samples: int, directory: str
 def split_dataset(df: pd.DataFrame, train_frac: float, gamma: float, verbose: bool=False):
     """
     Divide dataset on train and val subsets.
-    
+
     Rows of the dataframe can't be divided if:
     - they have the same base_item_id
     - they have the same cand_item_id
-    - base_item_id of the first row is equal to cand_item_id of the second row 
+    - base_item_id of the first row is equal to cand_item_id of the second row
     - they have the same group_id
 
     action_date of rows from train subset shall be less than action_date of rows from val subset.
@@ -190,15 +193,15 @@ def split_dataset(df: pd.DataFrame, train_frac: float, gamma: float, verbose: bo
         df: table to split
         train_frac: desired fraction of rows in train subset
         gamma: parameter from 0 to 1 for division optimization. Larger the parameter more stratified subsets will be
-        verbose: is progress shown. Defaults to False 
+        verbose: is progress shown. Defaults to False
     Returns:
         (train_ids, val_ids) - tuple of indexes of train rows and validation rows
     """
-    
+
     # 1) making graph with rows as vertices
     if verbose:
         print('adding nodes to the graph:')
-    
+
     graph = nx.Graph()
     for idx in tqdm(df.index):
         graph.add_node(idx)
@@ -206,7 +209,7 @@ def split_dataset(df: pd.DataFrame, train_frac: float, gamma: float, verbose: bo
     # 2) adding edges according to [base/cand]_item_id
     if verbose:
         print('adding edges on rows with the same base_item_id:')
-    
+
     group_indexes = df.groupby('base_item_id').indices
     for indexes in (tqdm(group_indexes.values()) if verbose else group_indexes.values):
         for i in range(1, len(indexes)):
@@ -232,7 +235,7 @@ def split_dataset(df: pd.DataFrame, train_frac: float, gamma: float, verbose: bo
     # 3) adding edges on rows with the same group_id
     if verbose:
         print('adding edges on rows with the same group_id:')
-    
+
     group_indexes = df.groupby('group_id').indices
     for indexes in (tqdm(group_indexes.values()) if verbose else group_indexes.values()):
         for i in range(1, len(indexes)):
@@ -241,7 +244,7 @@ def split_dataset(df: pd.DataFrame, train_frac: float, gamma: float, verbose: bo
     # 4) getting all connected components (rows which can't be divided) and finding their attributes
     if verbose:
         print('getting all ccs and finding their attributes:')
-    
+
     ccs = []
     for indexes in (tqdm(nx.connected_components(graph)) if verbose else nx.connected_components(graph)):
         indexes = list(indexes)
@@ -273,14 +276,14 @@ def split_dataset(df: pd.DataFrame, train_frac: float, gamma: float, verbose: bo
         train_pos_frac = train_num_pos / train_size
         val_pos_frac = (num_pos - train_num_pos) / max(len(df) - train_size, 1)
         current_train_frac = train_size / len(df)
-        
+
         # score of current division
         score = gamma / 2 * (pos_frac - train_pos_frac)**2 + \
                 gamma / 2 * (pos_frac - val_pos_frac)**2 + \
                 (1 - gamma) * (train_frac - current_train_frac)**2
-        
+
         if score < best_score:
-            best_score = score 
+            best_score = score
             best_division = division
 
     # 6) performing division
@@ -290,7 +293,10 @@ def split_dataset(df: pd.DataFrame, train_frac: float, gamma: float, verbose: bo
     train_indexes = [index for component in train_ccs for index in component['indexes']]
     val_indexes = [index for component in val_ccs for index in component['indexes']]
 
-    return train_indexes, val_indexes
+    train_df = df.loc[train_indexes]
+    val_df = df.loc[val_indexes]
+
+    return train_df, val_df
 
 def save_indexes(train_indexes: list[int], val_indexes: list[int], file_path: str):
     with open(file_path, 'w') as f:
@@ -305,32 +311,65 @@ def load_indexes(file_path: str):
         return train_indexes, val_indexes
 
 def clean_dataset(df: pd.DataFrame, is_test=False):
+    columns = [
+            'group_id',
+            'base_item_id',
+            'cand_item_id',
+            'base_title_image',
+            'cand_title_image',
+            'action_date',
+            'base_title',
+            'cand_title',
+            'base_description',
+            'cand_description',
+            'base_json_params',
+            'cand_json_params',
+            'base_text',
+            'cand_text',
+            'json_base_text',
+            'json_cand_text',
+            'processed_base',
+            'processed_cand'
+            ]
+    columns = df.columns.intersection(columns)
+    df.drop(
+        columns=columns,
+        axis=1,
+        inplace=True)
     # fixing dtypes
-    df['base_item_id'] = df['base_item_id'].astype('string')
-    df['cand_item_id'] = df['cand_item_id'].astype('string')
-    if not is_test:
-        df['action_date'] = pd.to_datetime(df['action_date'], format='%Y-%m-%d')
-    df['base_title'] = df['base_title'].astype('string')
-    df['cand_title'] = df['cand_title'].astype('string')
-    df['base_description'] = df['base_description'].astype('string')
-    df['cand_description'] = df['cand_description'].astype('string')
-    df['base_category_name'] = df['base_category_name'].astype('category')
-    df['cand_category_name'] = df['cand_category_name'].astype('category')
-    df['base_subcategory_name'] = df['base_subcategory_name'].astype('category')
-    df['cand_subcategory_name'] = df['cand_subcategory_name'].astype('category')
-    df['base_param1'] = df['base_param1'].astype('category')
-    df['cand_param1'] = df['cand_param1'].astype('category')
-    df['base_param2'] = df['base_param2'].astype('category')
-    df['cand_param2'] = df['cand_param2'].astype('category')
-    df['base_count_images'] = df['base_count_images'].astype('Int64')
-    df['cand_count_images'] = df['cand_count_images'].astype('Int64')
-    df['base_title_image'] = df['base_title_image'].astype('string')
-    df['cand_title_image'] = df['cand_title_image'].astype('string')
-    if not is_test:
+    if 'base_category_name' in df.columns:
+        df['base_category_name'] = df['base_category_name'].astype('category')
+    if 'cand_category_name' in df.columns:
+        df['cand_category_name'] = df['cand_category_name'].astype('category')
+    if 'base_subcategory_name' in df.columns:
+        df['base_subcategory_name'] = df['base_subcategory_name'].astype('category')
+    if 'cand_subcategory_name' in df.columns:
+        df['cand_subcategory_name'] = df['cand_subcategory_name'].astype('category')
+    if 'base_param1' in df.columns:
+        df['base_param1'] = df['base_param1'].astype('category')
+    if 'cand_param1' in df.columns:
+        df['cand_param1'] = df['cand_param1'].astype('category')
+    if 'base_param2' in df.columns:
+        df['base_param2'] = df['base_param2'].astype('category')
+    if 'cand_param2' in df.columns:
+        df['cand_param2'] = df['cand_param2'].astype('category')
+    if 'base_count_images' in df.columns:
+        df['base_count_images'] = df['base_count_images'].astype('Int64')
+    if 'cand_count_images' in df.columns:
+        df['cand_count_images'] = df['cand_count_images'].astype('Int64')
+    if 'is_same_location' in df.columns:
+        df['is_same_location'] = df['is_same_location'].astype('bool')
+    if 'is_same_region' in df.columns:
+        df['is_same_region'] = df['is_same_region'].astype('bool')
+    if 'same_title_image' in df.columns:
+        df['same_title_image'] = df['same_title_image'].astype('bool')
+    if not is_test and 'is_double' in df.columns:
         df['is_double'] = df['is_double'].astype('bool')
-
     # turning invalid values to nan
-    df['base_price'] = df['base_price'].replace(-1, np.nan)
-    df['cand_price'] = df['cand_price'].replace(-1, np.nan)
-
+    if 'base_price' in df.columns:
+        df['base_price'] = df['base_price'].replace(-1, np.nan)
+    if 'cand_price' in df.columns:
+        df['cand_price'] = df['cand_price'].replace(-1, np.nan)
+    unnamed_col = df.columns[df.columns.str.startswith('Unnamed')]
+    df.drop(unnamed_col, axis=1, inplace=True)
     return df

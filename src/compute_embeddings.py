@@ -1,12 +1,13 @@
-import argparse
 import concurrent.futures
+import gc
 import os
 from dataclasses import dataclass
 from pathlib import Path
-from typing import List, Type
+from typing import List
 
 import hydra
 import numpy as np
+import torch
 from hydra.core.config_store import ConfigStore
 from PIL import ImageFile
 from tqdm import tqdm
@@ -29,6 +30,7 @@ EMBEDDERS = {
 
 
 ImageFile.LOAD_TRUNCATED_IMAGES = True
+torch.cuda.cache_enabled = False
 
 
 @dataclass
@@ -74,7 +76,7 @@ def get_processed_images(save_dir: str) -> set:
     return processed
 
 
-def compute_embeddings(
+def compute_image_embeddings(
     images_dir: str,
     output_dir: str,
     embedder_names: List[str],
@@ -139,6 +141,11 @@ def compute_embeddings(
                 for img_path, emb in results:
                     save_embedding(save_dir, img_path, emb)
                     processed_paths.append(img_path)
+            embedder.clear_gpu_memory()
+            gc.collect()
+
+        embedder.clear_gpu_memory()
+        gc.collect()
 
         # Обновляем список всех обработанных путей
         all_processed_paths = list(processed_images)  # уже существующие
@@ -150,15 +157,18 @@ def compute_embeddings(
 
         print(f"Processed and saved {len(processed_paths)} new embeddings "
               f"(total: {len(all_processed_paths)}) for {embedder_name}")
+        del embedder
+        torch.cuda.empty_cache()
+        gc.collect()
 
 
-@hydra.main(version_base=None, config_path="conf", config_name="config")
+@hydra.main(version_base=None, config_path="conf", config_name="compute_image_embeddings")
 def main(cfg: ComputeConfig) -> None:
     # Получаем абсолютные пути, так как Hydra меняет рабочую директорию
     images_dir = hydra.utils.to_absolute_path(cfg.images_dir)
     output_dir = hydra.utils.to_absolute_path(cfg.output_dir)
 
-    compute_embeddings(
+    compute_image_embeddings(
         images_dir=images_dir,
         output_dir=output_dir,
         embedder_names=cfg.embedders,

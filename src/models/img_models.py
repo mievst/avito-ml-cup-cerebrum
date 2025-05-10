@@ -22,6 +22,7 @@ from transformers import (
 
 class BaseEmbedder:
     def __init__(self, do_rescale: bool = True):
+        self.name = "base"
         self.device = torch.device(
             "cuda" if torch.cuda.is_available() else "cpu")
         self.do_rescale = do_rescale
@@ -57,6 +58,10 @@ class BaseEmbedder:
         if self.device.type == "cuda":
             torch.cuda.empty_cache()
 
+    def get_embeddings_shape(self):
+        raise NotImplementedError(
+            "This method should be overridden in subclasses.")
+
     def _get_embeddings_from_batch(self, batch_images: torch.Tensor) -> np.ndarray:
         """
         Метод для получения эмбеддингов из батча изображений.
@@ -69,6 +74,7 @@ class BaseEmbedder:
 class ViTEmbedder(BaseEmbedder):
     def __init__(self, model_name: str = "google/vit-base-patch16-224", do_rescale: bool = True) -> None:
         super().__init__(do_rescale=do_rescale)
+        self.name = "vit"
         self.device = torch.device(
             "cuda" if torch.cuda.is_available() else "cpu")
         print(f"Using device: {self.device}")
@@ -109,10 +115,14 @@ class ViTEmbedder(BaseEmbedder):
         embeddings = outputs.last_hidden_state[:, 0].cpu().numpy()
         return embeddings
 
+    def get_embeddings_shape(self):
+        return self.model.config.hidden_size
+
 
 class SIGLIP2Embedder(BaseEmbedder):
     def __init__(self, model_name: str = "google/siglip2-base-patch16-224", do_rescale: bool = True) -> None:
         super().__init__(do_rescale=do_rescale)
+        self.name = "siglip"
         self.device = torch.device(
             "cuda" if torch.cuda.is_available() else "cpu")
         print(f"Using device: {self.device}")
@@ -191,10 +201,14 @@ class SIGLIP2Embedder(BaseEmbedder):
         embeddings = F.normalize(embeddings, p=2, dim=-1)
         return embeddings.numpy()
 
+    def get_embeddings_shape(self):
+        return self.model.config.hidden_size
+
 
 class MobileNetV3Embedder(BaseEmbedder):
     def __init__(self, do_rescale: bool = True) -> None:
         super().__init__(do_rescale=do_rescale)
+        self.name = "mobilenet"
         self.device = torch.device(
             "cuda" if torch.cuda.is_available() else "cpu")
         print(f"Using device: {self.device}")
@@ -230,10 +244,14 @@ class MobileNetV3Embedder(BaseEmbedder):
         output = self.model(batch_images)
         return output.cpu().numpy()
 
+    def get_embeddings_shape(self):
+        return self.model.classifier.in_features
+
 
 class EfficientNetEmbedder(BaseEmbedder):
     def __init__(self, model_name: str = "google/efficientnet-b7", use_fp16: bool = False, do_rescale: bool = True) -> None:
         super().__init__(do_rescale=do_rescale)
+        self.name = "efficientnet"
         self.device = torch.device(
             "cuda" if torch.cuda.is_available() else "cpu")
         print(f"Using device: {self.device}")
@@ -281,10 +299,14 @@ class EfficientNetEmbedder(BaseEmbedder):
         normalized = F.normalize(pooled_features, p=2, dim=-1)
         return normalized.cpu().numpy()
 
+    def get_embeddings_shape(self):
+        return self.model.config.hidden_size
+
 
 class DinoEmbedder(BaseEmbedder):
     def __init__(self, model_name: str = "facebook/dinov2-base", use_fp16=False, do_rescale: bool = True) -> None:
         super().__init__(do_rescale=do_rescale)
+        self.name = "dino"
         self.device = torch.device(
             "cuda" if torch.cuda.is_available() else "cpu")
         print(f"Using device: {self.device}")
@@ -320,3 +342,6 @@ class DinoEmbedder(BaseEmbedder):
 
         output = self.model(**inputs)
         return output.pooler_output.cpu().numpy()
+
+    def get_embeddings_shape(self):
+        return self.model.config.hidden_size
