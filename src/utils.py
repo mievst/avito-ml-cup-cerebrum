@@ -311,65 +311,32 @@ def load_indexes(file_path: str):
         return train_indexes, val_indexes
 
 def clean_dataset(df: pd.DataFrame, is_test=False):
-    columns = [
-            'group_id',
-            'base_item_id',
-            'cand_item_id',
-            'base_title_image',
-            'cand_title_image',
-            'action_date',
-            'base_title',
-            'cand_title',
-            'base_description',
-            'cand_description',
-            'base_json_params',
-            'cand_json_params',
-            'base_text',
-            'cand_text',
-            'json_base_text',
-            'json_cand_text',
-            'processed_base',
-            'processed_cand'
-            ]
-    columns = df.columns.intersection(columns)
-    df.drop(
-        columns=columns,
-        axis=1,
-        inplace=True)
     # fixing dtypes
-    if 'base_category_name' in df.columns:
-        df['base_category_name'] = df['base_category_name'].astype('category')
-    if 'cand_category_name' in df.columns:
-        df['cand_category_name'] = df['cand_category_name'].astype('category')
-    if 'base_subcategory_name' in df.columns:
-        df['base_subcategory_name'] = df['base_subcategory_name'].astype('category')
-    if 'cand_subcategory_name' in df.columns:
-        df['cand_subcategory_name'] = df['cand_subcategory_name'].astype('category')
-    if 'base_param1' in df.columns:
-        df['base_param1'] = df['base_param1'].astype('category')
-    if 'cand_param1' in df.columns:
-        df['cand_param1'] = df['cand_param1'].astype('category')
-    if 'base_param2' in df.columns:
-        df['base_param2'] = df['base_param2'].astype('category')
-    if 'cand_param2' in df.columns:
-        df['cand_param2'] = df['cand_param2'].astype('category')
-    if 'base_count_images' in df.columns:
-        df['base_count_images'] = df['base_count_images'].astype('Int64')
-    if 'cand_count_images' in df.columns:
-        df['cand_count_images'] = df['cand_count_images'].astype('Int64')
-    if 'is_same_location' in df.columns:
-        df['is_same_location'] = df['is_same_location'].astype('bool')
-    if 'is_same_region' in df.columns:
-        df['is_same_region'] = df['is_same_region'].astype('bool')
-    if 'same_title_image' in df.columns:
-        df['same_title_image'] = df['same_title_image'].astype('bool')
-    if not is_test and 'is_double' in df.columns:
+    df['base_item_id'] = df['base_item_id'].astype('string')
+    df['cand_item_id'] = df['cand_item_id'].astype('string')
+    if not is_test:
+        df['action_date'] = pd.to_datetime(df['action_date'], format='%Y-%m-%d')
+    df['base_title'] = df['base_title'].astype('string')
+    df['cand_title'] = df['cand_title'].astype('string')
+    df['base_description'] = df['base_description'].astype('string')
+    df['cand_description'] = df['cand_description'].astype('string')
+    df['base_category_name'] = df['base_category_name'].astype('category')
+    df['cand_category_name'] = df['cand_category_name'].astype('category')
+    df['base_subcategory_name'] = df['base_subcategory_name'].astype('category')
+    df['cand_subcategory_name'] = df['cand_subcategory_name'].astype('category')
+    df['base_param1'] = df['base_param1'].astype('category')
+    df['cand_param1'] = df['cand_param1'].astype('category')
+    df['base_param2'] = df['base_param2'].astype('category')
+    df['cand_param2'] = df['cand_param2'].astype('category')
+    df['base_count_images'] = df['base_count_images'].astype('Int64')
+    df['cand_count_images'] = df['cand_count_images'].astype('Int64')
+    df['base_title_image'] = df['base_title_image'].astype('string')
+    df['cand_title_image'] = df['cand_title_image'].astype('string')
+    if not is_test:
         df['is_double'] = df['is_double'].astype('bool')
+
     # turning invalid values to nan
-    if 'base_price' in df.columns:
-        df['base_price'] = df['base_price'].replace(-1, np.nan)
-    if 'cand_price' in df.columns:
-        df['cand_price'] = df['cand_price'].replace(-1, np.nan)
-    unnamed_col = df.columns[df.columns.str.startswith('Unnamed')]
-    df.drop(unnamed_col, axis=1, inplace=True)
+    df['base_price'] = df['base_price'].replace(-1, np.nan)
+    df['cand_price'] = df['cand_price'].replace(-1, np.nan)
+
     return df
