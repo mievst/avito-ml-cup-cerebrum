@@ -339,4 +339,6 @@ def clean_dataset(df: pd.DataFrame, is_test=False):
     df['base_price'] = df['base_price'].replace(-1, np.nan)
     df['cand_price'] = df['cand_price'].replace(-1, np.nan)
 
+    df.fillna(np.nan)
+
     return df
