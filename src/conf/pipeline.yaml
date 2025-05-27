@@ -1,0 +1,18 @@
+image_feature_extractors:
+  - vit
+  #- siglip
+  #- dino
+  #- mobilenet
+
+n_samples: 200_000
+data_dir: A:/datasets/avito_data/texts_new
+train_img_dir: A:/datasets/avito_data/images/train/valid_images
+test_img_dir: A:/datasets/avito_data/images/test/valid_images
+train_frac: 0.8
+gamma: 0.9
+epochs: 40
+cv: 0
+batch_size: 256
+lr: 0.0003
+scheduler_type: cosine
+saved_model_path: ./ensemble_model.pth

@@ -340,3 +340,63 @@ def clean_dataset(df: pd.DataFrame, is_test=False):
     df['cand_price'] = df['cand_price'].replace(-1, np.nan)
 
     return df
+
+
+def clean_dataset_and_delete_features(df: pd.DataFrame, is_test=False):
+    columns = [
+            'group_id',
+            'base_item_id',
+            'cand_item_id',
+            'base_title_image',
+            'cand_title_image',
+            'action_date',
+            'base_title',
+            'cand_title',
+            'base_description',
+            'cand_description',
+            'base_json_params',
+            'cand_json_params',
+            'base_text',
+            'cand_text',
+            'json_base_text',
+            'json_cand_text',
+            'processed_base',
+            'processed_cand',
+            ]
+    columns = df.columns.intersection(columns)
+    df.drop(
+        columns=columns,
+        axis=1,
+        inplace=True)
+    # fixing dtypes
+    if 'base_category_name' in df.columns:
+        df['base_category_name'] = df['base_category_name'].astype('category')
+    if 'cand_category_name' in df.columns:
+        df['cand_category_name'] = df['cand_category_name'].astype('category')
+    if 'base_subcategory_name' in df.columns:
+        df['base_subcategory_name'] = df['base_subcategory_name'].astype('category')
+    if 'cand_subcategory_name' in df.columns:
+        df['cand_subcategory_name'] = df['cand_subcategory_name'].astype('category')
+    if 'base_param1' in df.columns:
+        df['base_param1'] = df['base_param1'].astype('category')
+    if 'cand_param1' in df.columns:
+        df['cand_param1'] = df['cand_param1'].astype('category')
+    if 'base_param2' in df.columns:
+        df['base_param2'] = df['base_param2'].astype('category')
+    if 'cand_param2' in df.columns:
+        df['cand_param2'] = df['cand_param2'].astype('category')
+    if 'base_count_images' in df.columns:
+        df['base_count_images'] = df['base_count_images'].astype('Int64')
+    if 'cand_count_images' in df.columns:
+        df['cand_count_images'] = df['cand_count_images'].astype('Int64')
+    if 'is_same_location' in df.columns:
+        df['is_same_location'] = df['is_same_location'].astype('bool')
+    if 'is_same_region' in df.columns:
+        df['is_same_region'] = df['is_same_region'].astype('bool')
+    if 'same_title_image' in df.columns:
+        df['same_title_image'] = df['same_title_image'].astype('bool')
+    if not is_test and 'is_double' in df.columns:
+        df['is_double'] = df['is_double'].astype('bool')
+    unnamed_col = df.columns[df.columns.str.startswith('Unnamed')]
+    df.drop(unnamed_col, axis=1, inplace=True)
+    return df

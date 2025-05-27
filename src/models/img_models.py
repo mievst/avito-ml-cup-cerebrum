@@ -116,7 +116,7 @@ class ViTEmbedder(BaseEmbedder):
         return embeddings
 
     def get_embeddings_shape(self):
-        return self.model.config.hidden_size
+        return (self.model.config.hidden_size,)
 
 
 class SIGLIP2Embedder(BaseEmbedder):
@@ -202,7 +202,7 @@ class SIGLIP2Embedder(BaseEmbedder):
         return embeddings.numpy()
 
     def get_embeddings_shape(self):
-        return self.model.config.hidden_size
+        return (self.model.config.vision_config.hidden_size,)
 
 
 class MobileNetV3Embedder(BaseEmbedder):
@@ -245,7 +245,7 @@ class MobileNetV3Embedder(BaseEmbedder):
         return output.cpu().numpy()
 
     def get_embeddings_shape(self):
-        return self.model.classifier.in_features
+        return (self.model)
 
 
 class EfficientNetEmbedder(BaseEmbedder):
@@ -300,7 +300,7 @@ class EfficientNetEmbedder(BaseEmbedder):
         return normalized.cpu().numpy()
 
     def get_embeddings_shape(self):
-        return self.model.config.hidden_size
+        return (self.model.config.output_hidden_states[0].shape[2], )
 
 
 class DinoEmbedder(BaseEmbedder):
@@ -344,4 +344,4 @@ class DinoEmbedder(BaseEmbedder):
         return output.pooler_output.cpu().numpy()
 
     def get_embeddings_shape(self):
-        return self.model.config.hidden_size
+        return (1, self.model.config.hidden_size)
